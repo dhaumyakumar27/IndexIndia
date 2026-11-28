@@ -469,14 +469,16 @@ export default {
         const userEmail = body.email || "";
 
         const planAmounts = {
-          lifetime: 9900,   // ₹99 in paise (one-time lifetime clearance)
-          "3min_test": 100, // ₹1 in paise (3-minute live transaction check)
-          test: 100,        // ₹1 in paise (live gateway test & bank settlement check)
-          monthly: 49900,   // ₹499 in paise (legacy)
-          annual: 399900    // ₹3,999 in paise (legacy)
+          lifetime: 9900,      // ₹99 in paise (legacy one-time lifetime clearance)
+          roadmap: 99900,      // ₹999 in paise (Founder Roadmap production)
+          roadmap_test: 100,   // ₹1 in paise (Founder Roadmap ₹1 validation mode)
+          "3min_test": 100,    // ₹1 in paise (3-minute live transaction check)
+          test: 100,           // ₹1 in paise (live gateway test & bank settlement check)
+          monthly: 49900,      // ₹499 in paise (legacy)
+          annual: 399900       // ₹3,999 in paise (legacy)
         };
 
-        const amount = planAmounts[plan] || (plan === "3min_test" || plan === "test" ? 100 : 9900);
+        const amount = planAmounts[plan] || ((plan === "3min_test" || plan === "test" || plan === "roadmap_test") ? 100 : (plan === "roadmap" ? 99900 : 9900));
         const keyId = env.RAZORPAY_KEY_ID || "rzp_live_TwBGCSnpYdT9r5";
         const keySecret = env.RAZORPAY_KEY_SECRET || "";
 
@@ -645,6 +647,95 @@ export default {
           JSON.stringify({ error: err.message || "Payment verification error." }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
+      }
+    }
+
+    // ================= TWO-STAGE FOUNDER ROADMAP GEMINI ROUTE =================
+    if (url.pathname === "/api/roadmap-gemini") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const promptText = (body.prompt || "").toString().trim();
+        const systemInstruction = (body.systemInstruction || "").toString().trim();
+        const responseMimeType = (body.responseMimeType || "").toString().trim();
+        const requestedModel = (body.model || "").toString().trim();
+        const maxOutputTokens = Math.min(8192, Math.max(256, parseInt(body.maxOutputTokens || "4096", 10) || 4096));
+        const temperature = typeof body.temperature === "number" ? body.temperature : 0.15;
+
+        if (!promptText) {
+          return new Response(JSON.stringify({ error: "Prompt cannot be empty." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+        const apiKey = (
+          env.GEMINI_API_KEY ||
+          env.gemini_api_key ||
+          env.GEMINI_KEY ||
+          env.gemini_key ||
+          env.GEMINI_API ||
+          ""
+        ).toString().trim();
+
+        if (!apiKey) {
+          return new Response(JSON.stringify({ error: "GEMINI_API_KEY secret is not configured in Cloudflare Worker." }), {
+            status: 500,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+        const modelsToTry = [requestedModel, "gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"].filter(Boolean);
+        const generationConfig = { temperature, maxOutputTokens };
+        if (responseMimeType) {
+          generationConfig.responseMimeType = responseMimeType;
+        }
+
+        const payload = {
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig
+        };
+        if (systemInstruction) {
+          payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+        }
+
+        let lastErrRes = null;
+        let usedModel = modelsToTry[0];
+        let geminiData = null;
+
+        for (const mName of modelsToTry) {
+          usedModel = mName;
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            geminiData = await res.json();
+            break;
+          }
+          lastErrRes = res;
+          if (res.status !== 404 && res.status !== 400) break;
+        }
+
+        if (!geminiData) {
+          const errJson = lastErrRes ? await lastErrRes.json().catch(() => ({})) : {};
+          return new Response(JSON.stringify({ error: errJson.error?.message || `Gemini HTTP ${lastErrRes?.status || 500}` }), {
+            status: lastErrRes?.status || 500,
+            headers: { ...corsHeaders, "Content-Type": "application/json" }
+          });
+        }
+
+        const text = geminiData.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+        return new Response(JSON.stringify({ text, model: usedModel, source: "Google Gemini (Cloudflare Edge)" }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: err.message || "Roadmap Gemini proxy error." }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
       }
     }
 
