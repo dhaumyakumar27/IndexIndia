@@ -104,8 +104,7 @@ const SAMPLE_HARDWARE_PROMPT = [
     "plan", "bootstrapped", "government", "grants", "angel", "equity", "foreign",
     "investors", "revenue", "setup", "budget", "india", "indian", "startup", "company",
     "planning", "raise", "seed", "month", "months", "lakh", "lakhs", "crore", "with",
-    "and", "for", "the", "that", "this", "from", "into", "using", "across", "other",
-    "pack", "packs", "make", "making", "made", "type", "system", "systems"
+    "and", "for", "the", "that", "this", "from", "into", "using", "across", "other"
   ]);
 
   const DOMAIN_SYNONYMS = {
@@ -315,12 +314,12 @@ ${upgradeEntity ? JSON.stringify({ id: upgradeEntity.id, title: upgradeEntity.ma
 
 MATCHED STATE JSON (${matchedState.name} - ${matchedState.id}):
 Metadata: ${JSON.stringify({
-  name: matchedState.name,
-  classification: matchedState.classification,
-  single_window_gateway: matchedState.single_window_gateway,
-  capital: matchedState.capital,
-  high_court: matchedState.high_court
-})}
+      name: matchedState.name,
+      classification: matchedState.classification,
+      single_window_gateway: matchedState.single_window_gateway,
+      capital: matchedState.capital,
+      high_court: matchedState.high_court
+    })}
 Chapters:
 ${JSON.stringify(stateChaptersCompact)}
 
@@ -460,23 +459,6 @@ Include 4 chronological phases: "Day 1 – Day 7", "Day 8 – Day 30", "Day 31 �
     return "";
   }
 
-  function formatActionStepsHtml(steps) {
-    if (Array.isArray(steps)) {
-      const clean = steps.map(s => String(s || "").trim()).filter(Boolean);
-      if (!clean.length) return "";
-      return `<ul class="checkpoint-desc-list">${clean.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
-    }
-    const txt = String(steps || "").trim();
-    return txt ? `<p class="checkpoint-desc">${escapeHtml(txt)}</p>` : "";
-  }
-
-  function formatActionStepsMd(steps) {
-    if (Array.isArray(steps)) {
-      return steps.map(s => String(s || "").trim()).filter(Boolean).join(" ");
-    }
-    return String(steps || "").trim();
-  }
-
   function updateChecklistProgress() {
     const boxes = Array.from(document.querySelectorAll(".checkpoint-checkbox"));
     const checked = boxes.filter(b => b.checked).length;
@@ -569,7 +551,7 @@ Include 4 chronological phases: "Day 1 – Day 7", "Day 8 – Day 30", "Day 31 �
               ${cp.form_or_filing ? `<span>Form: <strong>${escapeHtml(cp.form_or_filing)}</strong></span>` : ""}
               ${cp.portal_name ? `<span>Portal: ${safeUrl ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="checkpoint-portal-link">${escapeHtml(cp.portal_name)}</a>` : `<strong>${escapeHtml(cp.portal_name)}</strong>`}</span>` : ""}
             </div>
-            ${formatActionStepsHtml(cp.action_steps)}
+            <p class="checkpoint-desc">${escapeHtml(cp.action_steps)}</p>
             ${docs.length > 0 ? `
               <div class="checkpoint-docs font-mono">
                 ${docs.map(d => `<span class="doc-chip">${escapeHtml(d)}</span>`).join("")}
@@ -632,7 +614,7 @@ Include 4 chronological phases: "Day 1 – Day 7", "Day 8 – Day 30", "Day 31 �
         if (cp.form_or_filing) lines.push(`  - Form / Filing: ${cp.form_or_filing}`);
         if (cp.portal_name) lines.push(`  - Portal: ${cp.portal_name}${cp.portal_url ? ` (${cp.portal_url})` : ""}`);
         if (cp.estimated_fee_and_stamp_duty) lines.push(`  - Fees / Stamp Duty: ${cp.estimated_fee_and_stamp_duty}`);
-        if (cp.action_steps) lines.push(`  - Action: ${formatActionStepsMd(cp.action_steps)}`);
+        if (cp.action_steps) lines.push(`  - Action: ${cp.action_steps}`);
         if (Array.isArray(cp.documents) && cp.documents.length) {
           lines.push(`  - Required Documents: ${cp.documents.join(", ")}`);
         }
@@ -795,7 +777,7 @@ Include 4 chronological phases: "Day 1 – Day 7", "Day 8 – Day 30", "Day 31 �
                   razorpay_signature: response.razorpay_signature,
                   plan: planCode
                 })
-              }).catch(() => {});
+              }).catch(() => { });
             }
 
             await executeTwoStagePipeline(rawPrompt, response.razorpay_payment_id || "RZP_VERIFIED");
@@ -986,7 +968,8 @@ Include 4 chronological phases: "Day 1 – Day 7", "Day 8 – Day 30", "Day 31 �
 
     const textarea = document.getElementById("founder-prompt-input");
     if (textarea) {
-      textarea.value = STARTER_PROMPT_TEMPLATE;
+      textarea.value = "";
+      textarea.placeholder = SAMPLE_HARDWARE_PROMPT;
       textarea.addEventListener("input", clearPromptError);
     }
 
@@ -1000,22 +983,6 @@ Include 4 chronological phases: "Day 1 – Day 7", "Day 8 – Day 30", "Day 31 �
     document.getElementById("search-btn-next")?.addEventListener("click", () => jumpToSearchMatch(activeSearchIdx + 1));
     document.getElementById("search-btn-prev")?.addEventListener("click", () => jumpToSearchMatch(activeSearchIdx - 1));
     document.getElementById("universal-search-input")?.addEventListener("input", (e) => updateUniversalSearch(e.target.value));
-
-    document.getElementById("btn-fill-sample")?.addEventListener("click", () => {
-      if (textarea) {
-        textarea.value = SAMPLE_HARDWARE_PROMPT;
-        clearPromptError();
-        textarea.focus();
-      }
-    });
-
-    document.getElementById("btn-reset-template")?.addEventListener("click", () => {
-      if (textarea) {
-        textarea.value = STARTER_PROMPT_TEMPLATE;
-        clearPromptError();
-        textarea.focus();
-      }
-    });
 
     document.getElementById("btn-generate-roadmap")?.addEventListener("click", handleGenerateClick);
     document.getElementById("btn-print-pdf")?.addEventListener("click", () => window.print());
