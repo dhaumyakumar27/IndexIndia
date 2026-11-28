@@ -970,6 +970,12 @@ Include 4 chronological phases: "Day 1 – Day 7", "Day 8 – Day 30", "Day 31 �
     if (textarea) {
       textarea.value = "";
       textarea.placeholder = SAMPLE_HARDWARE_PROMPT;
+      textarea.addEventListener("focus", () => {
+        textarea.placeholder = "";
+      });
+      textarea.addEventListener("blur", () => {
+        if (!textarea.value.trim()) textarea.placeholder = SAMPLE_HARDWARE_PROMPT;
+      });
       textarea.addEventListener("input", clearPromptError);
     }
 

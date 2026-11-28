@@ -715,7 +715,7 @@ export default {
             break;
           }
           lastErrRes = res;
-          if (res.status !== 404 && res.status !== 400) break;
+          if (res.status === 401 || res.status === 403) break;
         }
 
         if (!geminiData) {

@@ -69,7 +69,7 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
                     return
             except urllib.error.HTTPError as e:
                 last_err = (e.code, e.read().decode("utf-8", errors="ignore"))
-                if e.code not in (400, 404):
+                if e.code in (401, 403):
                     break
 
         code, msg = last_err or (500, "Gemini call failed")
